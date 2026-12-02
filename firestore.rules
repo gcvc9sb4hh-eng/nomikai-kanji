@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /forms/{formId} {
+      allow get: if true;
+      allow create, update: if request.resource.data.json is string && request.resource.data.json.size() < 20000;
+      match /answers/{answerId} {
+        allow read: if true;
+        allow create, update: if request.resource.data.json is string && request.resource.data.json.size() < 3000;
+      }
+    }
+  }
+}

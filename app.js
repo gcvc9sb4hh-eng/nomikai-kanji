@@ -186,6 +186,7 @@ function route() {
   const h = location.hash.replace(/^#\/?/, "").split("/");
   if (h[0] === "e" && findEv(h[1])) return { ev: findEv(h[1]), tab: h[2] || "flow" };
   if (h[0] === "backup") return { page: "backup" };
+  if (h[0] === "r" && h[1]) return { page: "form", id: h[1] };
   return { page: "home" };
 }
 window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
@@ -194,6 +195,7 @@ function render() {
   const r = route();
   if (r.ev) $app.innerHTML = viewEvent(r.ev, r.tab);
   else if (r.page === "backup") $app.innerHTML = viewBackup();
+  else if (r.page === "form") { $app.innerHTML = viewForm(r.id); return; }
   else $app.innerHTML = viewHome();
   const tabs = document.querySelector(".tabs");
   const head = document.querySelector("header.top");
@@ -201,6 +203,7 @@ function render() {
     tabs.style.top = head.offsetHeight + "px";
     const on = tabs.querySelector(".on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
   }
+  autoPull();
 }
 
 // ---------- ホーム ----------
@@ -337,9 +340,11 @@ function tabPeople(ev) {
     <div class="grid2"><div><label class="f">1次会</label><select data-bind="people.#${p.id}.a1" data-rr>${opts(p.a1)}</select></div>
       <div><label class="f">2次会</label><select data-bind="people.#${p.id}.a2" data-rr>${opts(p.a2)}</select></div></div>
     <label class="f">アレルギー・苦手なもの</label><input data-bind="people.#${p.id}.allergy" value="${esc(p.allergy)}" placeholder="例：えび、生もの">
-    <div class="checks"><label><input type="checkbox" data-bind="people.#${p.id}.smoker" ${p.smoker ? "checked" : ""}>たばこを吸う</label></div>
+    <div class="checks"><label><input type="checkbox" data-bind="people.#${p.id}.smoker" ${p.smoker ? "checked" : ""}>たばこを吸う</label>${p.answerId ? `<span class="pill ok">本人が入力</span>` : ""}</div>
+    ${p.comment ? `<div class="hint">ひとこと：${esc(p.comment)}</div>` : ""}
   </div>`).join("");
   return `
+  ${shareCardHTML(ev)}
   <div class="card"><h2>人数</h2><dl class="kv">
     <dt>1次会</dt><dd>参加 <b>${n("a1", "yes")}</b>人・未定 ${n("a1", "maybe")}・不参加 ${n("a1", "no")}・未回答 ${n("a1", "")}</dd>
     <dt>2次会</dt><dd>参加 <b>${n("a2", "yes")}</b>人・未定 ${n("a2", "maybe")}・不参加 ${n("a2", "no")}・未回答 ${n("a2", "")}</dd></dl></div>
@@ -489,7 +494,7 @@ function messages(ev) {
   const unpaid = (c, n) => c.rows.filter((r) => !r.p["paid" + n] && r.amount).map((r) => `・${r.p.name}さん ${yen(r.amount)}`);
   const up = [...unpaid(f1, 1).map((x) => x + "（1次会）"), ...unpaid(f2, 2).map((x) => x + "（2次会）")];
   return [
-    { t: "日程調整のお願い", body: `【${ev.title} 日程調整】\nお疲れさまです。${ev.title}の日程を決めたいので、ご都合を教えてください。\n\n${dateList || "（候補日を「日程」タブで追加してください）"}\n\n○・△・× で返信をお願いします。\n〆切：${fmtDate(nowLocal().slice(0, 10))}から3日後くらいまで` },
+    { t: "日程調整のお願い", body: `【${ev.title} 日程調整】\nお疲れさまです。${ev.title}の日程を決めたいので、ご都合を教えてください。\n\n${dateList || "（候補日を「日程」タブで追加してください）"}\n\n${ev.formId && typeof formUrl === "function" ? "こちらから入力をお願いします（名前と○△×、2次会の参加）\n" + formUrl(ev) : "○・△・× で返信をお願いします。"}\n〆切：${fmtDate(addMin(nowLocal(), 3 * 24 * 60).slice(0, 10))}まで` },
     { t: "開催のご案内", body: `【${ev.title} のご案内】\n日時：${dt ? fmtDT(dt) + "〜" : "未定"}\nお店：${shopLine}\n${ev.resv.course ? "内容：" + ev.resv.course + "\n" : ""}${ev.tips?.smoke?.memo ? "たばこ：" + ev.tips.smoke.memo + "\n" : ""}会費：${feeText(f1)}\n\n人数変更がある場合は${ev.resv.cancel ? fmtDT(ev.resv.cancel) + "まで" : "早めに"}に幹事までご連絡ください。` },
     { t: "前日のリマインド", body: `【明日は${ev.title}です】\n日時：${dt ? fmtDT(dt) + "〜" : ""}\nお店：${shopLine}\n${ev.resv.name ? "予約名：" + ev.resv.name + "\n" : ""}会費：${feeText(f1)}\n\n遅れる場合はご連絡ください。よろしくお願いします！` },
     { t: "2次会のご案内", body: `【2次会のご案内】\n${s2 ? "お店：" + s2.name + (s2.url ? "\n" + s2.url : "") : "お店：（決まり次第）"}\n${ev.resv2.time ? "時間：" + ev.resv2.time + "〜\n" : ""}会費：${feeText(f2)}\n参加できる方は返信ください！` },
@@ -710,4 +715,4 @@ document.addEventListener("click", (e) => {
   const y = window.scrollY; render(); window.scrollTo(0, y);
 });
 
-render();
+// 最初の描画は share.js の最後で行う

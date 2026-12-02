@@ -5,3 +5,9 @@
 - データはその端末のブラウザ（localStorage）にのみ保存。「保存・移行」から書き出し／読み込みできる。
 - 食べログは予約APIがなく自動予約は規約違反のおそれがあるため、条件から検索ページを開く → 候補を保存 → 予約は食べログで行う → 予約内容を記録、という流れ。
 - 素の HTML/CSS/JS。ビルド不要。`index.html` を開けば動く。
+
+## 出欠フォーム（参加者が自分で入力）
+
+- 回答は Firebase の Firestore に保存。設定は `config.js`（projectId と apiKey）。
+- セキュリティルールは `firestore.rules` を Firebase コンソールに貼る。フォームIDを知っている人だけが読み書きでき、一覧は取れない。
+- 置き場所: `forms/{formId}`（会の情報）、`forms/{formId}/answers/{answerId}`（1人1件）。
