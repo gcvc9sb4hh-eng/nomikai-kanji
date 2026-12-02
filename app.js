@@ -17,10 +17,28 @@ const STEPS = [
 ];
 const TABS = [
   ["flow", "流れ・決定事項"], ["date", "日程"], ["people", "参加者"], ["shop", "お店・予約"],
-  ["fee", "会費・集金"], ["msg", "連絡文"], ["day", "当日"],
+  ["tips", "準備チェック"], ["fee", "会費・集金"], ["msg", "連絡文"], ["day", "当日"],
 ];
 const RANKS = [
   ["boss", "上司", 1.5], ["senior", "先輩", 1.2], ["normal", "一般", 1.0], ["junior", "若手", 0.7], ["guest", "ゲスト", 0],
+];
+const TIPS = [
+  { id: "smoke", g: "お店選び", t: "喫煙・禁煙", d: "喫煙する人がいるか確認（参加者タブで印を付けられます）。全席禁煙か、喫煙席・喫煙所があるかはお店のページか電話で確認。", ph: "例：全席禁煙・店の外に喫煙所", sum: "たばこ" },
+  { id: "beer", g: "お店選び", t: "ビールの銘柄", d: "上司や取引先の好み、会社の関係で銘柄に気をつける場合も。飲み放題のプランで銘柄が変わることがあるので確認。", ph: "例：プレミアムモルツ（生）", sum: "ビール" },
+  { id: "seat", g: "お店選び", t: "席の形", d: "個室か半個室か、座敷・掘りごたつ・テーブル。足の悪い人や年配の人がいれば掘りごたつかテーブルに。", ph: "例：掘りごたつの個室", sum: "席" },
+  { id: "plan", g: "お店選び", t: "飲み放題の時間・ラストオーダー", d: "2時間か2.5時間か、ラストオーダーは何分前か、延長できるか。", ph: "例：2時間（LOは30分前）・延長1時間 +1,000円", sum: "飲み放題" },
+  { id: "price", g: "お店選び", t: "料金の内訳", d: "税込か、サービス料・お通し代・席料が別か。会費の計算がずれる原因になりやすい。", ph: "例：税込・サービス料10%別" },
+  { id: "access", g: "お店選び", t: "駅からの道", d: "駅から5分以内が理想。雨の日や遅れて来る人も迷わない場所に。", ph: "例：新橋駅 烏森口から徒歩3分", sum: "アクセス" },
+  { id: "allergy", g: "予約のとき", t: "アレルギー・苦手をお店に伝える", d: "参加者タブのメモを予約時にお店へ。コースの料理を替えてもらえることも。" },
+  { id: "pay", g: "予約のとき", t: "支払い方法・領収書", d: "カードやQR決済が使えるか、領収書の宛名、経費で落とすかどうか。", ph: "例：カード可・宛名は〇〇株式会社", sum: "支払い" },
+  { id: "speech", g: "事前準備", t: "乾杯・締めのあいさつ役", d: "誰に頼むか決めて、本人に前もって伝えておく。", ph: "例：乾杯 部長／締め 課長", sum: "あいさつ" },
+  { id: "seating", g: "事前準備", t: "席次", d: "入口から遠い奥の席（上座）に目上の人。幹事は注文や会計に動きやすい入口近くに。" },
+  { id: "s2shops", g: "2次会", t: "2次会の候補を2〜3軒", d: "1次会のお店から歩いて5分以内で、予約なしでも入れそうなお店を複数押さえておく。「お店・予約」タブの④から探せます。" },
+  { id: "s2call", g: "2次会", t: "2次会の空き確認", d: "1次会が終わる30分前に2次会の人数を数え、電話で空きを確認。" },
+  { id: "s2budget", g: "2次会", t: "2次会の予算", d: "1人いくらまでか、上司のおごりか割り勘かを先に決めておく。", ph: "例：1人3,000円まで", sum: "2次会予算" },
+  { id: "early", g: "当日", t: "15分前に着く", d: "お店に人数・コース・席を最終確認。遅れる人の連絡先も手元に。" },
+  { id: "train", g: "当日", t: "終電・帰りの確認", d: "終電が早い人を把握して、2次会の時間を決める。", ph: "例：最終 23:40" },
+  { id: "lost", g: "当日", t: "忘れ物の確認", d: "お開きのときに席と上着かけを見て回る。" },
 ];
 const ATT = { "": "未回答", yes: "参加", maybe: "未定", no: "不参加" };
 
@@ -37,7 +55,9 @@ function newEvent(title, fromId) {
   const ev = {
     id: uid(), title: title || "飲み会", createdAt: new Date().toISOString(), finished: false,
     steps: {}, logs: [], dates: [], decidedDateId: "", people: [],
-    search: { area: "", keyword: "居酒屋", date: "", time: "19:00", count: "", budget: "", room: false, nomiho: false, net: true, nosmoke: false },
+    search: { area: "", keyword: "居酒屋", date: "", time: "19:00", count: "", room: false, nomiho: false, charter: false, net: true },
+    search2: { keyword: "バー" },
+    tips: {},
     shops: [],
     resv: { shopId: "", datetime: "", count: "", course: "", price: "", number: "", phone: "", cancel: "", name: "", memo: "", done: false },
     resv2: { time: "", count: "", memo: "", done: false },
@@ -47,7 +67,7 @@ function newEvent(title, fromId) {
   };
   const src = db.events.find((e) => e.id === fromId);
   if (src) {
-    ev.people = src.people.map((p) => ({ ...blankPerson(p.name), rank: p.rank, allergy: p.allergy }));
+    ev.people = src.people.map((p) => ({ ...blankPerson(p.name), rank: p.rank, allergy: p.allergy, smoker: !!p.smoker }));
     ev.search.area = src.search.area;
     ev.weights = { ...src.weights };
   }
@@ -56,7 +76,7 @@ function newEvent(title, fromId) {
   return ev;
 }
 function blankPerson(name) {
-  return { id: uid(), name, rank: "normal", a1: "", a2: "", avail: {}, allergy: "", paid1: false, paid2: false };
+  return { id: uid(), name, rank: "normal", a1: "", a2: "", avail: {}, allergy: "", smoker: false, paid1: false, paid2: false };
 }
 const findEv = (id) => db.events.find((e) => e.id === id);
 
@@ -139,18 +159,22 @@ function stepAuto(ev, key) {
 const progress = (ev) => STEPS.filter((s) => ev.steps[s.key]?.done).length;
 
 // ---------- 食べログ検索URL ----------
+// 2026-12 にスマホ版で確認：/rstLst/ の sa（エリア）sk（キーワード）と Chk〜 の絞り込み、
+// vac_net=1 のときだけ svd/svt/svps（日時・人数の空席）が効く。/rst/rstsearch/ はスマホだとトップに飛ばされる。
 function tabelogUrl(s) {
-  const kw = [s.keyword, s.budget && `予算${s.budget}`, s.room && "個室", s.nomiho && "飲み放題", s.nosmoke && "禁煙"].filter(Boolean).join(" ");
   const p = new URLSearchParams();
-  p.set("LstKind", "1"); p.set("voluntary_search", "1");
-  if (s.area) p.set("sa", s.area);
-  if (kw) p.set("sk", kw);
-  if (s.date) p.set("svd", s.date.replace(/-/g, ""));
-  if (s.time) p.set("svt", s.time.replace(":", ""));
-  if (s.count) p.set("svps", s.count);
-  if (s.net) p.set("vac_net", "1");
-  p.set("hfc", "1");
-  return "https://tabelog.com/rst/rstsearch/?" + p.toString();
+  if (s.area) p.set("sa", s.area.trim());
+  if (s.keyword) p.set("sk", s.keyword.trim());
+  if (s.room) { p.set("ChkRoom", "1"); p.set("ChkSemiRoom", "1"); }
+  if (s.nomiho) p.set("ChkNomihoudai", "1");
+  if (s.charter) p.set("ChkCharter", "1");
+  if (s.net && s.date) {
+    p.set("svd", s.date.replace(/-/g, ""));
+    if (s.time) p.set("svt", s.time.replace(":", ""));
+    if (s.count) p.set("svps", s.count);
+    p.set("vac_net", "1");
+  }
+  return "https://tabelog.com/rstLst/?" + p.toString();
 }
 function mapsUrl(s) {
   const q = [s.area, s.keyword, s.room && "個室"].filter(Boolean).join(" ");
@@ -214,7 +238,7 @@ function viewHome() {
 
 // ---------- 会の画面 ----------
 function viewEvent(ev, tab) {
-  const body = { flow: tabFlow, date: tabDate, people: tabPeople, shop: tabShop, fee: tabFee, msg: tabMsg, day: tabDay }[tab] || tabFlow;
+  const body = { flow: tabFlow, date: tabDate, people: tabPeople, shop: tabShop, tips: tabTips, fee: tabFee, msg: tabMsg, day: tabDay }[tab] || tabFlow;
   return `<header class="top"><button class="back" data-act="home">‹</button><h1>${esc(ev.title)}</h1></header>
   <nav class="tabs">${TABS.map(([k, n]) => `<a href="#/e/${ev.id}/${k}" class="${k === tab ? "on" : ""}">${n}</a>`).join("")}</nav>
   <main data-ev="${ev.id}">${body(ev)}</main>`;
@@ -237,6 +261,7 @@ function summaryHTML(ev) {
     row("2次会", s2 ? esc(s2.name) + (ev.resv2.time ? "・" + esc(ev.resv2.time) : "") : ""),
     row("2次会 会費", fees(f2)),
     row("食事の注意", allergies.map((p) => `${esc(p.name)}：${esc(p.allergy)}`).join("<br>")),
+    ...TIPS.filter((t) => t.sum && ev.tips?.[t.id]?.memo).map((t) => row(t.sum, esc(ev.tips[t.id].memo))),
   ].join("");
   return html ? `<dl class="kv">${html}</dl>` : `<div class="empty">まだ決まったことはありません</div>`;
 }
@@ -312,6 +337,7 @@ function tabPeople(ev) {
     <div class="grid2"><div><label class="f">1次会</label><select data-bind="people.#${p.id}.a1" data-rr>${opts(p.a1)}</select></div>
       <div><label class="f">2次会</label><select data-bind="people.#${p.id}.a2" data-rr>${opts(p.a2)}</select></div></div>
     <label class="f">アレルギー・苦手なもの</label><input data-bind="people.#${p.id}.allergy" value="${esc(p.allergy)}" placeholder="例：えび、生もの">
+    <div class="checks"><label><input type="checkbox" data-bind="people.#${p.id}.smoker" ${p.smoker ? "checked" : ""}>たばこを吸う</label></div>
   </div>`).join("");
   return `
   <div class="card"><h2>人数</h2><dl class="kv">
@@ -358,16 +384,15 @@ function tabShop(ev) {
       <div><label class="f">日付</label><input type="date" data-bind="search.date" value="${esc(s.date)}"></div>
       <div><label class="f">時間</label><input type="time" data-bind="search.time" value="${esc(s.time)}"></div>
       <div><label class="f">人数</label><input type="number" inputmode="numeric" data-bind="search.count" value="${esc(s.count)}"></div>
-      <div><label class="f">予算（キーワードに追加）</label><input data-bind="search.budget" value="${esc(s.budget)}" placeholder="例：5000円"></div>
     </div>
     <div class="checks">
       <label><input type="checkbox" data-bind="search.net" ${s.net ? "checked" : ""}>ネット予約の空きあり</label>
       <label><input type="checkbox" data-bind="search.room" ${s.room ? "checked" : ""}>個室</label>
       <label><input type="checkbox" data-bind="search.nomiho" ${s.nomiho ? "checked" : ""}>飲み放題</label>
-      <label><input type="checkbox" data-bind="search.nosmoke" ${s.nosmoke ? "checked" : ""}>禁煙</label>
+      <label><input type="checkbox" data-bind="search.charter" ${s.charter ? "checked" : ""}>貸切可</label>
     </div>
     <div class="btns"><button data-act="openTabelog">食べログで探す</button><button class="sub" data-act="openMaps">Googleマップ</button></div>
-    <div class="hint">日付・時間・人数・ジャンル・個室は食べログの絞り込みに反映されます。エリアが全国のままになっていたら、食べログの画面でエリアを選び直してください。</div>
+    <div class="hint">「ネット予約の空きあり」にすると、その日時・人数で空席のあるお店に絞られます。ジャンルは1つにすると見つかりやすいです。禁煙・喫煙は食べログで絞れないので、お店のページで確認してください（準備チェックにメモできます）。</div>
   </div>
   <div class="card"><h2>② 1次会の候補</h2>${shopList(ev, 1)}${shopAddForm(1)}</div>
   <div class="card"><h2>③ 予約の記録</h2>
@@ -386,7 +411,8 @@ function tabShop(ev) {
     <div class="checks"><label><input type="checkbox" data-bind="resv.done" data-rr ${r.done ? "checked" : ""}>予約完了</label></div>
   </div>
   <div class="card"><h2>④ 2次会</h2>
-    <div class="hint">上の①で条件（エリア・キーワード）を変えて探せます。</div>
+    <div class="hint">1次会と同じエリアで、1次会の2時間後・2次会の参加人数で探します。</div>
+    <div class="row"><input data-bind="search2.keyword" value="${esc((ev.search2 ||= { keyword: "バー" }).keyword)}" placeholder="例：バー、カラオケ、カフェ"><button class="nf" data-act="openTabelog2">食べログで探す</button></div>
     ${shopList(ev, 2)}${shopAddForm(2)}
     <h3>2次会の手配</h3>
     <div class="grid2">
@@ -396,6 +422,22 @@ function tabShop(ev) {
     <label class="f">予約番号・メモ</label><input data-bind="resv2.memo" value="${esc(ev.resv2.memo)}">
     <div class="checks"><label><input type="checkbox" data-bind="resv2.done" ${ev.resv2.done ? "checked" : ""}>予約・席の確保済み</label></div>
   </div>`;
+}
+
+function tabTips(ev) {
+  ev.tips ||= {};
+  const done = TIPS.filter((t) => ev.tips[t.id]?.done).length;
+  const smokers = ev.people.filter((p) => p.smoker && p.a1 !== "no");
+  const groups = [...new Set(TIPS.map((t) => t.g))];
+  return `<div class="note">幹事がつまずきやすいポイントです。確認したらチェック、決まったことは書いておくと「流れ・決定事項」にまとまります。（${done}/${TIPS.length}）</div>
+  ${groups.map((g) => `<div class="card"><h2>${g}</h2>${TIPS.filter((t) => t.g === g).map((t) => {
+    const v = ev.tips[t.id] || {};
+    const extra = t.id === "smoke" && ev.people.length ? `<div class="hint"><b>たばこを吸う人：${smokers.length ? smokers.map((p) => esc(p.name)).join("、") : "いない"}</b></div>` : "";
+    return `<div class="list-item">
+      <label style="display:flex;align-items:center;font-weight:700"><input type="checkbox" data-bind="tips.${t.id}.done" ${v.done ? "checked" : ""}>${t.t}</label>
+      <div class="hint">${t.d}</div>${extra}
+      ${t.ph ? `<input data-bind="tips.${t.id}.memo" value="${esc(v.memo || "")}" placeholder="${esc(t.ph)}">` : ""}</div>`;
+  }).join("")}</div>`).join("")}`;
 }
 
 function feeBlock(ev, party) {
@@ -448,7 +490,7 @@ function messages(ev) {
   const up = [...unpaid(f1, 1).map((x) => x + "（1次会）"), ...unpaid(f2, 2).map((x) => x + "（2次会）")];
   return [
     { t: "日程調整のお願い", body: `【${ev.title} 日程調整】\nお疲れさまです。${ev.title}の日程を決めたいので、ご都合を教えてください。\n\n${dateList || "（候補日を「日程」タブで追加してください）"}\n\n○・△・× で返信をお願いします。\n〆切：${fmtDate(nowLocal().slice(0, 10))}から3日後くらいまで` },
-    { t: "開催のご案内", body: `【${ev.title} のご案内】\n日時：${dt ? fmtDT(dt) + "〜" : "未定"}\nお店：${shopLine}\n${ev.resv.course ? "内容：" + ev.resv.course + "\n" : ""}会費：${feeText(f1)}\n\n人数変更がある場合は${ev.resv.cancel ? fmtDT(ev.resv.cancel) + "まで" : "早めに"}に幹事までご連絡ください。` },
+    { t: "開催のご案内", body: `【${ev.title} のご案内】\n日時：${dt ? fmtDT(dt) + "〜" : "未定"}\nお店：${shopLine}\n${ev.resv.course ? "内容：" + ev.resv.course + "\n" : ""}${ev.tips?.smoke?.memo ? "たばこ：" + ev.tips.smoke.memo + "\n" : ""}会費：${feeText(f1)}\n\n人数変更がある場合は${ev.resv.cancel ? fmtDT(ev.resv.cancel) + "まで" : "早めに"}に幹事までご連絡ください。` },
     { t: "前日のリマインド", body: `【明日は${ev.title}です】\n日時：${dt ? fmtDT(dt) + "〜" : ""}\nお店：${shopLine}\n${ev.resv.name ? "予約名：" + ev.resv.name + "\n" : ""}会費：${feeText(f1)}\n\n遅れる場合はご連絡ください。よろしくお願いします！` },
     { t: "2次会のご案内", body: `【2次会のご案内】\n${s2 ? "お店：" + s2.name + (s2.url ? "\n" + s2.url : "") : "お店：（決まり次第）"}\n${ev.resv2.time ? "時間：" + ev.resv2.time + "〜\n" : ""}会費：${feeText(f2)}\n参加できる方は返信ください！` },
     { t: "集金のお願い", body: `【${ev.title} 会費のお願い】\nお疲れさまでした！会費のお支払いがまだの方、よろしくお願いします。\n\n${up.length ? up.join("\n") : "（未払いの方はいません）"}\n\n現金かPayPayでお願いします。` },
@@ -456,10 +498,10 @@ function messages(ev) {
   ];
 }
 function tabMsg(ev) {
-  return `<div class="hint" style="margin:0 2px 10px">決まった内容から文面を自動で作ります。送る前に自由に書き換えてください。</div>
+  return `<div class="hint" style="margin:0 2px 10px">決まった内容から文面を自動で作ります。送る前に自由に書き換えてください。「Teams」はコピーしてからTeamsを開くので、チャットに貼り付けてください。</div>
   ${messages(ev).map((m, i) => `<div class="card"><h2>${m.t}</h2>
     <textarea id="msg${i}" style="min-height:150px">${esc(m.body)}</textarea>
-    <div class="btns"><button data-act="copyMsg" data-i="${i}">コピー</button><button class="sub" data-act="lineMsg" data-i="${i}">LINEで送る</button></div></div>`).join("")}`;
+    <div class="btns"><button data-act="copyMsg" data-i="${i}">コピー</button><button class="sub" data-act="lineMsg" data-i="${i}">LINE</button><button class="sub" data-act="teamsMsg" data-i="${i}">Teams</button>${navigator.share ? `<button class="sub" data-act="shareMsg" data-i="${i}">その他</button>` : ""}</div></div>`).join("")}`;
 }
 
 // ---------- 当日 ----------
@@ -577,6 +619,13 @@ const ACTIONS = {
     ev.people = ev.people.filter((x) => x !== p);
   },
   openTabelog: (ev) => { window.open(tabelogUrl(ev.search), "_blank", "noopener"); return false; },
+  openTabelog2: (ev) => {
+    const dt = eventDT(ev);
+    const t = dt ? addMin(dt, 120) : "";
+    const n = attendees(ev, 2).length || num(ev.resv2.count) || "";
+    window.open(tabelogUrl({ area: ev.search.area, keyword: ev.search2.keyword, date: t.slice(0, 10), time: t.slice(11, 16), count: String(n || ""), net: ev.search.net && !!t }), "_blank", "noopener");
+    return false;
+  },
   openMaps: (ev) => { window.open(mapsUrl(ev.search), "_blank", "noopener"); return false; },
   addShop: (ev, el) => {
     const n = el.dataset.party;
@@ -595,6 +644,16 @@ const ACTIONS = {
   },
   delShop: (ev, el) => { ev.shops = ev.shops.filter((x) => x.id !== el.dataset.id); },
   copyMsg: (ev, el) => { copy(document.getElementById("msg" + el.dataset.i).value); return false; },
+  teamsMsg: (ev, el) => {
+    copy(document.getElementById("msg" + el.dataset.i).value);
+    toast("コピーしました。Teamsのチャットに貼り付けてください");
+    setTimeout(() => { location.href = "msteams://"; }, 600);
+    return false;
+  },
+  shareMsg: (ev, el) => {
+    navigator.share({ text: document.getElementById("msg" + el.dataset.i).value }).catch(() => {});
+    return false;
+  },
   lineMsg: (ev, el) => {
     const t = document.getElementById("msg" + el.dataset.i).value;
     location.href = "https://line.me/R/share?text=" + encodeURIComponent(t); return false;
